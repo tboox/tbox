@@ -2,6 +2,26 @@
 
 ## master (unreleased)
 
+## v1.8.3
+
+### New features
+
+* [#324](https://github.com/tboox/tbox/pull/324): Add coroutine context support for Windows ARM64
+
+### Changes
+
+* [#325](https://github.com/tboox/tbox/pull/325), [#329](https://github.com/tboox/tbox/pull/329): Support sub-second file timestamps with tb_file_time_t; change tb_file_touch to accept a time structure and move tb_file_info_t timestamps into its time member. Callers must update to tb_file_touch(path, &time) and info.time.atime/mtime (including nanosecond fields)
+* [#321](https://github.com/tboox/tbox/pull/321): Add ANSI passthrough for redirected standard output on Windows
+* Simplify Xmake build configuration by removing target groups
+
+### Bugs fixed
+
+* [#327](https://github.com/tboox/tbox/pull/327), [#7865](https://github.com/xmake-io/xmake/issues/7865): Retain child exit statuses collected before poller registration to prevent indefinite waits on POSIX systems
+* Fix process poller signal handling on Solaris
+* [#323](https://github.com/tboox/tbox/pull/323): Fix coroutine stack alignment on non-iOS ARM platforms
+* Fix the ARM implementation of tb_memmov
+* [#320](https://github.com/tboox/tbox/pull/320): Fix the netlink sendto buffer overread warning in Linux ifaddrs
+
 ## v1.8.2
 
 ### Changes
@@ -417,6 +437,26 @@
 # 更新日志
 
 ## master (开发中)
+
+## v1.8.3
+
+### 新特性
+
+* [#324](https://github.com/tboox/tbox/pull/324): 添加 Windows ARM64 协程上下文支持
+
+### 改进
+
+* [#325](https://github.com/tboox/tbox/pull/325)、[#329](https://github.com/tboox/tbox/pull/329): 使用 tb_file_time_t 支持文件时间的亚秒精度；tb_file_touch 改为接收时间结构体，tb_file_info_t 的时间字段移入 time 成员。调用方需改用 tb_file_touch(path, &time) 和 info.time.atime/mtime（包括纳秒字段）
+* [#321](https://github.com/tboox/tbox/pull/321): Windows 标准输出重定向支持 ANSI 编码直通
+* 移除 target group，简化 Xmake 构建配置
+
+### Bugs 修复
+
+* [#327](https://github.com/tboox/tbox/pull/327)、[#7865](https://github.com/xmake-io/xmake/issues/7865): 保留 poller 注册前已收集的子进程退出状态，修复 POSIX 系统上的无限等待
+* 修复 Solaris 上进程 poller 的信号处理
+* [#323](https://github.com/tboox/tbox/pull/323): 修复非 iOS ARM 平台的协程栈对齐
+* 修复 tb_memmov 的 ARM 实现
+* [#320](https://github.com/tboox/tbox/pull/320): 修复 Linux ifaddrs 中 netlink sendto 的缓冲区越界读取警告
 
 ## v1.8.2
 
