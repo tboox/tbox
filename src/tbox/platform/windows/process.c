@@ -379,7 +379,13 @@ tb_process_ref_t tb_process_init_cmd(tb_char_t const* cmd, tb_process_attr_ref_t
         DWORD flags = CREATE_UNICODE_ENVIRONMENT;
         if (attr && attr->flags & TB_PROCESS_FLAG_NO_WINDOW) flags |= CREATE_NO_WINDOW;
         if (attr && attr->flags & TB_PROCESS_FLAG_SUSPEND) flags |= CREATE_SUSPENDED;
-        if (!detach) flags |= CREATE_BREAKAWAY_FROM_JOB; // create process with parent process group by default, need set JOB_OBJECT_LIMIT_BREAKAWAY_OK limit for job
+        // always attempt to break the child out of any inherited job object, so a
+        // detached (resident) child is not torn down when the host's job (e.g. a
+        // KILL_ON_JOB_CLOSE job set up by a harness/ide) is closed. if the outer
+        // job does not grant JOB_OBJECT_LIMIT_BREAKAWAY_OK, CreateProcess fails
+        // with ERROR_ACCESS_DENIED and the retry below clears the flag and falls
+        // back to the previous inherit behaviour.
+        flags |= CREATE_BREAKAWAY_FROM_JOB; // need JOB_OBJECT_LIMIT_BREAKAWAY_OK, otherwise the retry below drops it
 
         // get the cmd size
         tb_size_t cmdn = tb_strlen(cmd);
