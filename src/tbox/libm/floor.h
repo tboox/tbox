@@ -30,6 +30,30 @@
 /* //////////////////////////////////////////////////////////////////////////////////////
  * macros
  */
-#define tb_floor(x)                 ((x) > 0? (tb_int32_t)(x) : (tb_int32_t)((x) - 0.9999999999))
+
+// Keep constant initializers valid where the compiler can select the constant expression.
+#if defined(TB_COMPILER_IS_GCC) || defined(TB_COMPILER_IS_CLANG)
+#   define tb_floor(x) \
+    (__builtin_constant_p(x)? ((tb_int32_t)(x) - ((long double)(x) < (tb_int32_t)(x))) \
+                            : tb_floor_impl(x))
+#else
+#   define tb_floor(x)              tb_floor_impl(x)
+#endif
+
+/* //////////////////////////////////////////////////////////////////////////////////////
+ * interfaces
+ */
+
+/*! round down
+ *
+ * @param x     a finite value whose rounded result fits in tb_int32_t
+ *
+ * @return      the rounded integer
+ */
+static __tb_inline__ tb_int32_t tb_floor_impl(long double x)
+{
+    tb_int32_t integer = (tb_int32_t)x;
+    return integer - (x < integer);
+}
 
 #endif
