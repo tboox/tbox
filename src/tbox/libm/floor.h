@@ -34,7 +34,7 @@
 // Keep constant initializers valid where the compiler can select the constant expression.
 #if defined(TB_COMPILER_IS_GCC) || defined(TB_COMPILER_IS_CLANG)
 #   define tb_floor(x) \
-    (__builtin_constant_p(x)? ((tb_int32_t)(x) - ((long double)(x) < (tb_int32_t)(x))) \
+    (__builtin_constant_p(x)? ((tb_int32_t)(x) - ((tb_long_double_t)(x) < (tb_int32_t)(x))) \
                             : tb_floor_impl(x))
 #else
 #   define tb_floor(x)              tb_floor_impl(x)
@@ -50,7 +50,7 @@
  *
  * @return      the rounded integer
  */
-static __tb_inline__ tb_int32_t tb_floor_impl(long double x)
+static __tb_inline__ tb_int32_t tb_floor_impl(tb_long_double_t x)
 {
     tb_int32_t integer = (tb_int32_t)x;
     return integer - (x < integer);

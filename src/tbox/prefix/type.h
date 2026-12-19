@@ -144,6 +144,9 @@ typedef float                       tb_float_t;
 typedef double                      tb_double_t;
 #endif
 
+// The standalone rounding headers also work without TB_CONFIG_TYPE_HAVE_FLOAT.
+typedef long double                 tb_long_double_t;
+
 // fixed
 typedef tb_int32_t                  tb_fixed6_t;
 typedef tb_int32_t                  tb_fixed16_t;
