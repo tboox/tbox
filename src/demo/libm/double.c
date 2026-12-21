@@ -800,6 +800,18 @@ static tb_void_t tb_double_test_atan()
  */
 tb_int_t tb_demo_libm_double_main(tb_int_t argc, tb_char_t** argv)
 {
+    tb_assert_and_check_return_val(tb_ceil(1e-15) == 1, -1);
+    tb_assert_and_check_return_val(tb_floor(-1e-15) == -1, -1);
+    tb_assert_and_check_return_val(tb_round(0.49999999999999994) == 0, -1);
+    tb_assert_and_check_return_val(tb_round(-0.49999999999999994) == 0, -1);
+    tb_assert_and_check_return_val(tb_round(0.5) == 1 && tb_round(-0.5) == -1, -1);
+    tb_assert_and_check_return_val(tb_ceil(10000000.0) == 10000000, -1);
+    tb_assert_and_check_return_val(tb_floor(-10000000.0) == -10000000, -1);
+    tb_uint32_t value = 1;
+    tb_assert_and_check_return_val(tb_ceil(value) == 1 && tb_floor(value) == 1, -1);
+    tb_int32_t rounded = tb_round(value++);
+    tb_assert_and_check_return_val(rounded == 1 && value == 2, -1);
+
     tb_double_test_constant();
     tb_double_test_round(TB_PI);
     tb_double_test_round(-TB_PI);
