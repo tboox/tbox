@@ -192,7 +192,8 @@ static tb_object_ref_t tb_oc_bplist_reader_func_array(tb_oc_bplist_reader_t* rea
     tb_assert_and_check_return_val(object, tb_null);
 
     // init items data
-    if (size)
+    // (size * item_size + header) must not wrap tb_size_t, or the read below overruns the buffer
+    if (size && size <= (((tb_size_t)-1) - sizeof(tb_uint32_t)) / item_size)
     {
         tb_byte_t* data = tb_malloc_bytes(sizeof(tb_uint32_t) + (size * item_size));
         if (data)
@@ -490,7 +491,8 @@ static tb_object_ref_t tb_oc_bplist_reader_func_dictionary(tb_oc_bplist_reader_t
     tb_assert_and_check_return_val(object, tb_null);
 
     // init items data
-    if (size)
+    // (size * item_size * 2 + header) must not wrap tb_size_t, or the read below overruns the buffer
+    if (size && size <= (((tb_size_t)-1) - sizeof(tb_uint32_t)) / (item_size << 1))
     {
         item_size <<= 1;
         tb_byte_t* data = tb_malloc_bytes(sizeof(tb_uint32_t) + (size * item_size));
