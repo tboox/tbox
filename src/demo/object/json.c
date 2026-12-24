@@ -79,6 +79,11 @@ tb_int_t tb_demo_object_json_main(tb_int_t argc, tb_char_t** argv)
     // the long strings
     tb_assert_and_check_return_val(tb_demo_object_json_test_long('x', 20000), -1);
     tb_assert_and_check_return_val(tb_demo_object_json_test_long('"', 20000), -1);
+
+    // the negative numbers which need one more bit than their absolute value
+    tb_assert_and_check_return_val(tb_demo_object_json_test("[-1, -127, -128, -180, -255, -256]", "[-1,-127,-128,-180,-255,-256]"), -1);
+    tb_assert_and_check_return_val(tb_demo_object_json_test("[-32768, -36000, -65535, -65536]", "[-32768,-36000,-65535,-65536]"), -1);
+    tb_assert_and_check_return_val(tb_demo_object_json_test("[-2147483648, -3000000000, -4294967296]", "[-2147483648,-3000000000,-4294967296]"), -1);
     tb_check_return_val(argc > 2, 0);
 
     // convert file
