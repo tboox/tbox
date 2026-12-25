@@ -152,14 +152,11 @@ static tb_object_ref_t tb_oc_json_reader_func_array(tb_oc_json_reader_t* reader,
     // ok?
     return array;
 }
-static tb_object_ref_t tb_oc_json_reader_func_string(tb_oc_json_reader_t* reader, tb_char_t type)
+// read the rest of the string up to the closing quote and append it to data
+static tb_void_t tb_oc_json_reader_read_string(tb_oc_json_reader_t* reader, tb_char_t quote, tb_string_ref_t data)
 {
     // check
-    tb_assert_and_check_return_val(reader && reader->stream && (type == '\"' || type == '\''), tb_null);
-
-    // init data
-    tb_string_t data;
-    if (!tb_string_init(&data)) return tb_null;
+    tb_assert(reader && reader->stream && data);
 
     // walk
     tb_char_t ch;
@@ -168,8 +165,8 @@ static tb_object_ref_t tb_oc_json_reader_func_string(tb_oc_json_reader_t* reader
         // read one character
         if (!tb_stream_bread_s8(reader->stream, (tb_sint8_t*)&ch)) break;
 
-        // end?
-        if (ch == '\"' || ch == '\'') break;
+        // end? the other quote is a normal character, e.g. "it's"
+        if (ch == quote) break;
         // the escaped character?
         else if (ch == '\\')
         {
@@ -199,27 +196,39 @@ static tb_object_ref_t tb_oc_json_reader_func_string(tb_oc_json_reader_t* reader
 
                 // unicode to utf8
                 tb_long_t utf8_size = tb_charset_conv_bst(TB_CHARSET_TYPE_UCS2 | TB_CHARSET_TYPE_NE, TB_CHARSET_TYPE_UTF8, &unicode_stream, &utf8_stream);
-                if (utf8_size > 0) tb_string_cstrncat(&data, utf8_data, utf8_size);
+                if (utf8_size > 0) tb_string_cstrncat(data, utf8_data, utf8_size);
 #else
                 // trace
                 tb_trace1_e("unicode type is not supported, please enable charset module config if you want to use it!");
 
                 // only append it
-                tb_string_chrcat(&data, ch);
+                tb_string_chrcat(data, ch);
 #endif
             }
             else if (ch == 'n') {
-                tb_string_chrcat(&data, '\n');
+                tb_string_chrcat(data, '\n');
             }
             else if (ch == 't') {
-                tb_string_chrcat(&data, '\t');
+                tb_string_chrcat(data, '\t');
             }
             // append escaped character
-            else tb_string_chrcat(&data, ch);
+            else tb_string_chrcat(data, ch);
         }
         // append character
-        else tb_string_chrcat(&data, ch);
+        else tb_string_chrcat(data, ch);
     }
+}
+static tb_object_ref_t tb_oc_json_reader_func_string(tb_oc_json_reader_t* reader, tb_char_t type)
+{
+    // check
+    tb_assert_and_check_return_val(reader && reader->stream && (type == '\"' || type == '\''), tb_null);
+
+    // init data
+    tb_string_t data;
+    if (!tb_string_init(&data)) return tb_null;
+
+    // read string
+    tb_oc_json_reader_read_string(reader, type, &data);
 
     // init string
     tb_object_ref_t string = tb_oc_string_init_from_cstr(tb_string_cstr(&data));
@@ -403,9 +412,8 @@ static tb_object_ref_t tb_oc_json_reader_func_dictionary(tb_oc_json_reader_t* re
     tb_assert_and_check_return_val(reader && reader->stream && type == '{', tb_null);
 
     // init key name
-    tb_static_string_t  kname;
-    tb_char_t           kdata[8192];
-    if (!tb_static_string_init(&kname, kdata, 8192)) return tb_null;
+    tb_string_t kname;
+    if (!tb_string_init(&kname)) return tb_null;
 
     // init dictionary
     tb_object_ref_t dictionary = tb_oc_dictionary_init(0, tb_false);
@@ -415,7 +423,6 @@ static tb_object_ref_t tb_oc_json_reader_func_dictionary(tb_oc_json_reader_t* re
     tb_char_t ch;
     tb_bool_t ok = tb_true;
     tb_bool_t bkey = tb_false;
-    tb_size_t bstr = 0;
     while (ok && tb_stream_left(reader->stream))
     {
         // read one character
@@ -429,18 +436,19 @@ static tb_object_ref_t tb_oc_json_reader_func_dictionary(tb_oc_json_reader_t* re
             // no key?
             if (!bkey)
             {
-                // is str?
-                if (ch == '\"' || ch == '\'') bstr = !bstr;
+                // is str? read key
+                if (ch == '\"' || ch == '\'') tb_oc_json_reader_read_string(reader, ch, &kname);
                 // is key end?
-                else if (!bstr && ch == ':') bkey = tb_true;
-                // append key
-                else if (bstr) tb_static_string_chrcat(&kname, ch);
+                else if (ch == ':') bkey = tb_true;
             }
             // key ok? read val
             else
             {
+                // the key may be empty
+                tb_char_t const* key = tb_string_size(&kname)? tb_string_cstr(&kname) : "";
+
                 // trace
-                tb_trace_d("key: %s", tb_static_string_cstr(&kname));
+                tb_trace_d("key: %s", key);
 
                 // the func
                 tb_oc_json_reader_func_t func = tb_oc_json_reader_func(ch);
@@ -451,12 +459,11 @@ static tb_object_ref_t tb_oc_json_reader_func_dictionary(tb_oc_json_reader_t* re
                 tb_assert_and_check_break_state(val, ok, tb_false);
 
                 // set key => val
-                tb_oc_dictionary_insert(dictionary, tb_static_string_cstr(&kname), val);
+                tb_oc_dictionary_insert(dictionary, key, val);
 
                 // reset key
-                bstr = 0;
                 bkey = tb_false;
-                tb_static_string_clear(&kname);
+                tb_string_clear(&kname);
             }
         }
     }
@@ -470,7 +477,7 @@ static tb_object_ref_t tb_oc_json_reader_func_dictionary(tb_oc_json_reader_t* re
     }
 
     // exit key name
-    tb_static_string_exit(&kname);
+    tb_string_exit(&kname);
 
     // ok?
     return dictionary;

@@ -36,10 +36,10 @@
 /* //////////////////////////////////////////////////////////////////////////////////////
  * private implementation
  */
-static tb_char_t const* tb_oc_json_escape_cstr(tb_char_t* data, tb_size_t maxn, tb_object_ref_t object)
+static tb_size_t tb_oc_json_escape_cstr(tb_char_t* data, tb_size_t maxn, tb_char_t const* cstr, tb_size_t size)
 {
-    tb_char_t const* sp = tb_oc_string_cstr(object);
-    tb_char_t const* se = sp + tb_oc_string_size(object);
+    tb_char_t const* sp = cstr;
+    tb_char_t const* se = cstr + size;
     tb_char_t*       dp = data;
     tb_char_t const* de = data + maxn;
     tb_char_t        ch;
@@ -76,8 +76,26 @@ static tb_char_t const* tb_oc_json_escape_cstr(tb_char_t* data, tb_size_t maxn, 
         }
         else *dp++ = ch;
     }
-    if (dp < de) *dp = '\0';
-    return data;
+    return dp - data;
+}
+static tb_bool_t tb_oc_json_writer_cstr(tb_oc_json_writer_t* writer, tb_char_t const* cstr, tb_size_t size)
+{
+    // write begin
+    if (!tb_stream_bwrit(writer->stream, (tb_byte_t const*)"\"", 1)) return tb_false;
+
+    // escape and write it block by block, every character may need to be escaped
+    tb_char_t data[8192];
+    while (size)
+    {
+        tb_size_t need = tb_min(size, sizeof(data) / 2);
+        tb_size_t real = tb_oc_json_escape_cstr(data, sizeof(data), cstr, need);
+        if (!tb_stream_bwrit(writer->stream, (tb_byte_t const*)data, real)) return tb_false;
+        cstr += need;
+        size -= need;
+    }
+
+    // write end
+    return tb_stream_bwrit(writer->stream, (tb_byte_t const*)"\"", 1);
 }
 
 /* //////////////////////////////////////////////////////////////////////////////////////
@@ -146,25 +164,8 @@ static tb_bool_t tb_oc_json_writer_func_string(tb_oc_json_writer_t* writer, tb_o
     // check
     tb_assert_and_check_return_val(writer && writer->stream, tb_false);
 
-    tb_size_t size = tb_oc_string_size(object);
-    if (size)
-    {
-        tb_size_t maxn = (size * 3 / 2) + 16;
-        if (maxn > 8192)
-        {
-            tb_char_t* data = (tb_char_t*)tb_malloc(maxn);
-            tb_char_t const* cstr = data? tb_oc_json_escape_cstr(data, maxn, object) : tb_null;
-            if (cstr && tb_stream_printf(writer->stream, "\"%s\"", cstr) < 0) return tb_false;
-            tb_free(data);
-        }
-        else
-        {
-            tb_char_t data[8192];
-            tb_char_t const* cstr = tb_oc_json_escape_cstr(data, maxn, object);
-            if (cstr && tb_stream_printf(writer->stream, "\"%s\"", cstr) < 0) return tb_false;
-        }
-    }
-    else if (tb_stream_printf(writer->stream, "\"\"") < 0) return tb_false;
+    // write
+    if (!tb_oc_json_writer_cstr(writer, tb_oc_string_cstr(object), tb_oc_string_size(object))) return tb_false;
     if (!tb_oc_writer_newline(writer->stream, writer->deflate)) return tb_false;
     return tb_true;
 }
@@ -265,7 +266,8 @@ static tb_bool_t tb_oc_json_writer_func_dictionary(tb_oc_json_writer_t* writer, 
                 else if (!tb_oc_writer_spaces(writer->stream, writer->deflate, level + 1, 2)) return tb_false;
 
                 // write key
-                if (tb_stream_printf(writer->stream, "\"%s\":", item->key) < 0) return tb_false;
+                if (!tb_oc_json_writer_cstr(writer, item->key, tb_strlen(item->key))) return tb_false;
+                if (tb_stream_printf(writer->stream, ":") < 0) return tb_false;
 
                 // write spaces
                 if (!writer->deflate) if (tb_stream_printf(writer->stream, " ") < 0) return tb_false;
