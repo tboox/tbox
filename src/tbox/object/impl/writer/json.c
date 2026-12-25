@@ -36,7 +36,7 @@
 /* //////////////////////////////////////////////////////////////////////////////////////
  * private implementation
  */
-static tb_char_t const* tb_oc_json_escape_cstr(tb_char_t* data, tb_size_t maxn, tb_char_t const* cstr, tb_size_t size)
+static tb_size_t tb_oc_json_escape_cstr(tb_char_t* data, tb_size_t maxn, tb_char_t const* cstr, tb_size_t size)
 {
     tb_char_t const* sp = cstr;
     tb_char_t const* se = cstr + size;
@@ -76,31 +76,26 @@ static tb_char_t const* tb_oc_json_escape_cstr(tb_char_t* data, tb_size_t maxn, 
         }
         else *dp++ = ch;
     }
-    if (dp < de) *dp = '\0';
-    return data;
+    return dp - data;
 }
 static tb_bool_t tb_oc_json_writer_cstr(tb_oc_json_writer_t* writer, tb_char_t const* cstr, tb_size_t size)
 {
-    if (size)
+    // write begin
+    if (!tb_stream_bwrit(writer->stream, (tb_byte_t const*)"\"", 1)) return tb_false;
+
+    // escape and write it block by block, every character may need to be escaped
+    tb_char_t data[8192];
+    while (size)
     {
-        // every character may need to be escaped
-        tb_size_t maxn = (size * 2) + 1;
-        if (maxn > 8192)
-        {
-            tb_char_t* data = (tb_char_t*)tb_malloc(maxn);
-            tb_char_t const* escaped = data? tb_oc_json_escape_cstr(data, maxn, cstr, size) : tb_null;
-            if (escaped && tb_stream_printf(writer->stream, "\"%s\"", escaped) < 0) return tb_false;
-            tb_free(data);
-        }
-        else
-        {
-            tb_char_t data[8192];
-            tb_char_t const* escaped = tb_oc_json_escape_cstr(data, maxn, cstr, size);
-            if (escaped && tb_stream_printf(writer->stream, "\"%s\"", escaped) < 0) return tb_false;
-        }
+        tb_size_t need = tb_min(size, sizeof(data) / 2);
+        tb_size_t real = tb_oc_json_escape_cstr(data, sizeof(data), cstr, need);
+        if (!tb_stream_bwrit(writer->stream, (tb_byte_t const*)data, real)) return tb_false;
+        cstr += need;
+        size -= need;
     }
-    else if (tb_stream_printf(writer->stream, "\"\"") < 0) return tb_false;
-    return tb_true;
+
+    // write end
+    return tb_stream_bwrit(writer->stream, (tb_byte_t const*)"\"", 1);
 }
 
 /* //////////////////////////////////////////////////////////////////////////////////////
