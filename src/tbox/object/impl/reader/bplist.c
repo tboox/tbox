@@ -485,6 +485,10 @@ static tb_object_ref_t tb_oc_bplist_reader_func_dictionary(tb_oc_bplist_reader_t
         size = (tb_size_t)val;
     }
 
+    // size * item_size * 2 plus the 4-byte header must fit in tb_size_t,
+    // otherwise (on 32-bit targets) the allocation below is too small for the read
+    tb_check_return_val(size <= ((tb_size_t)-1 - sizeof(tb_uint32_t)) / (item_size << 1), tb_null);
+
     // init dictionary
     object = tb_oc_dictionary_init(TB_OC_DICTIONARY_SIZE_MICRO, tb_false);
     tb_assert_and_check_return_val(object, tb_null);
