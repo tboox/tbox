@@ -192,7 +192,8 @@ static tb_object_ref_t tb_oc_bplist_reader_func_array(tb_oc_bplist_reader_t* rea
     tb_assert_and_check_return_val(object, tb_null);
 
     // init items data
-    if (size)
+    // (size * item_size + header) must not wrap tb_size_t, or the read below overruns the buffer
+    if (size && size <= (((tb_size_t)-1) - sizeof(tb_uint32_t)) / item_size)
     {
         tb_byte_t* data = tb_malloc_bytes(sizeof(tb_uint32_t) + (size * item_size));
         if (data)
@@ -490,7 +491,8 @@ static tb_object_ref_t tb_oc_bplist_reader_func_dictionary(tb_oc_bplist_reader_t
     tb_assert_and_check_return_val(object, tb_null);
 
     // init items data
-    if (size)
+    // (size * item_size * 2 + header) must not wrap tb_size_t, or the read below overruns the buffer
+    if (size && size <= (((tb_size_t)-1) - sizeof(tb_uint32_t)) / (item_size << 1))
     {
         item_size <<= 1;
         tb_byte_t* data = tb_malloc_bytes(sizeof(tb_uint32_t) + (size * item_size));
@@ -565,6 +567,11 @@ static tb_object_ref_t tb_oc_bplist_reader_done(tb_stream_ref_t stream)
 
     // check
     tb_assert_and_check_return_val(item_size && offset_size && object_count, tb_null);
+
+    // each object occupies at least one byte of the file, and the hash size
+    // (object_count * sizeof(tb_object_ref_t)) must not overflow tb_size_t,
+    // otherwise the allocation is too small for the loops below
+    tb_check_return_val(object_count <= size && object_count <= ((tb_size_t)-1) / sizeof(tb_object_ref_t), tb_null);
 
     // init object hash
     tb_object_ref_t* object_hash = (tb_object_ref_t*)tb_malloc0(sizeof(tb_object_ref_t) * (tb_size_t)object_count);
