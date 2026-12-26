@@ -311,16 +311,10 @@ static tb_object_ref_t tb_oc_json_reader_func_number(tb_oc_json_reader_t* reader
         else if (bs)
         {
             tb_sint64_t value = tb_stoi64(tb_static_string_cstr(&data));
-            tb_size_t   bytes = tb_object_need_bytes(-value);
-            switch (bytes)
-            {
-            case 1: number = tb_oc_number_init_from_sint8((tb_sint8_t)value); break;
-            case 2: number = tb_oc_number_init_from_sint16((tb_sint16_t)value); break;
-            case 4: number = tb_oc_number_init_from_sint32((tb_sint32_t)value); break;
-            case 8: number = tb_oc_number_init_from_sint64((tb_sint64_t)value); break;
-            default: break;
-            }
-
+            if (value >= TB_MINS8) number = tb_oc_number_init_from_sint8((tb_sint8_t)value);
+            else if (value >= TB_MINS16) number = tb_oc_number_init_from_sint16((tb_sint16_t)value);
+            else if (value >= TB_MINS32) number = tb_oc_number_init_from_sint32((tb_sint32_t)value);
+            else number = tb_oc_number_init_from_sint64(value);
         }
         else
         {
