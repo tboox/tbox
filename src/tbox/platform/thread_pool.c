@@ -455,6 +455,13 @@ static tb_int_t tb_thread_pool_worker_loop(tb_cpointer_t priv)
                     else tb_remove_if(tb_list_entry_itor(&impl->jobs_pending), tb_thread_pool_worker_walk_clean, worker);
                 }
 
+#ifdef TB_TRACE_DEBUG
+                // read the jobs sizes while impl->lock is held: posters modify these lists under the lock
+                tb_size_t jobs_urgent_size = tb_list_entry_size(&impl->jobs_urgent);
+                tb_size_t jobs_waiting_size = tb_list_entry_size(&impl->jobs_waiting);
+                tb_size_t jobs_pending_size = tb_list_entry_size(&impl->jobs_pending);
+#endif
+
                 // leave
                 tb_spinlock_leave(&impl->lock);
 
@@ -480,15 +487,6 @@ static tb_int_t tb_thread_pool_worker_loop(tb_cpointer_t priv)
                 else
                 {
 #ifdef TB_TRACE_DEBUG
-                    // update the jobs urgent size
-                    tb_size_t jobs_urgent_size = tb_list_entry_size(&impl->jobs_urgent);
-
-                    // update the jobs waiting size
-                    tb_size_t jobs_waiting_size = tb_list_entry_size(&impl->jobs_waiting);
-
-                    // update the jobs pending size
-                    tb_size_t jobs_pending_size = tb_list_entry_size(&impl->jobs_pending);
-
                     // trace
                     tb_trace_d("worker[%lu]: pull: jobs: %lu, time: %lu ms, waiting: %lu, pending: %lu, urgent: %lu", worker->id, tb_vector_size(worker->jobs), worker->pull, jobs_waiting_size, jobs_pending_size, jobs_urgent_size);
 #endif
