@@ -120,7 +120,8 @@ static tb_long_t tb_stdfile_stream_read(tb_stream_ref_t self, tb_byte_t* data, t
     else
     {
         DWORD real = 0;
-        if (ReadFile(stream->fp, data, (DWORD)size, &real, tb_null))
+        // no error but no data? it's the end of the file, return -1 to not wait for more data
+        if (ReadFile(stream->fp, data, (DWORD)size, &real, tb_null) && real)
             read = (tb_long_t)real;
     }
     return read;
@@ -520,6 +521,8 @@ tb_bool_t tb_stdfile_gets(tb_stdfile_ref_t self, tb_char_t* str, tb_size_t num)
             }
             else str[i] = ch;
         }
+        // end of file? keep the last line without a newline
+        else if (i) break;
         else return tb_false;
     }
     if (i < num) str[i] = '\0';
